@@ -31,10 +31,11 @@ env:
   MACOS_VERSION: ${{ inputs.macos_version || '13.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
   MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
+  LEGACY_IIG_URL: https://files.catbox.moe/79lnun
 
 jobs:
   build:
-    # macos-15 has Xcode 16; we build/cache legacy iig from DriverKit-317.120.2 (xnu-8796 era)
+    # macos-15 has Xcode 16; we download/cache legacy iig from user's catbox
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -47,15 +48,15 @@ jobs:
           path: ~/.local/bin/iig
           key: iig-xnu8796-${{ runner.os }}-${{ runner.arch }}
 
-      - name: Build legacy iig from Apple DriverKit-317.120.2
+      - name: Download legacy iig
         if: steps.iig-cache.outputs.cache-hit != 'true'
         run: |
-          echo "Building legacy iig for xnu-8796 IORPC ABI..."
-          git clone --depth 1 --branch DriverKit-317.120.2 https://github.com/apple-oss-distributions/DriverKit dk
+          echo "Downloading legacy iig for xnu-8796 IORPC ABI..."
           mkdir -p ~/.local/bin
-          xcrun clang++ -std=c++17 -O2 -I dk/iig dk/iig/*.cpp -o ~/.local/bin/iig
+          curl -L -o ~/.local/bin/iig "${{ env.LEGACY_IIG_URL }}"
+          chmod +x ~/.local/bin/iig
           ~/.local/bin/iig --help
-          echo "Built and cached legacy iig"
+          echo "Downloaded and cached legacy iig"
 
       - name: Prepend legacy iig to PATH
         run: echo "$HOME/.local/bin" >> $GITHUB_PATH
