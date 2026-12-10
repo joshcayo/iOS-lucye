@@ -95,6 +95,20 @@ jobs:
           set -o pipefail
           bash build.sh 2>&1 | tee build.log
 
+      - name: Extract first error from build log
+        if: failure()
+        run: |
+          echo "=== FIRST ERROR IN BUILD LOG ==="
+          grep -n -m 5 -E '(^|\s)error:|fatal error:|Error [0-9]+:|make: \*\*\*' dxb/build.log | head -20
+          echo "=== CONTEXT AROUND FIRST ERROR ==="
+          first_err=$(grep -n -m 1 -E '(^|\s)error:|fatal error:|Error [0-9]+:|make: \*\*\*' dxb/build.log | cut -d: -f1)
+          if [ -n "$first_err" ]; then
+            start=$((first_err - 10))
+            [ $start -lt 1 ] && start=1
+            sed -n "${start},$((first_err + 20))p" dxb/build.log
+          fi
+          echo "=== END ERROR EXTRACT ==="
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
