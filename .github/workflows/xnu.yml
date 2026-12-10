@@ -34,12 +34,16 @@ env:
 
 jobs:
   build:
-    # macos-15 ships Xcode 16+, whose iig emits IORPC.kernelContent (missing in xnu-8796).
-    # We compile Xcode 15-era iig from apple-oss-distributions/DriverKit and prepend it to PATH.
+    # macos-15 runner; install Xcode 15.4 (Xcode 15's iig matches xnu-8796 IORPC ABI)
     runs-on: macos-15
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Xcode 15.4
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '15.4'
 
       - name: Fetch build script
         run: |
@@ -61,26 +65,7 @@ jobs:
           sudo chmod +x /usr/local/bin/xcodes
           sw_vers
           ls -d /Applications/Xcode*.app
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | head -1)
-          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
-          sudo xcode-select -s "$XC"
           xcodebuild -version
-
-      - name: Build Xcode 15-era iig
-        run: |
-          # DriverKit-317.120.2 corresponds to macOS 13.5 / xnu-8796 (pre-IORPC.kernelContent)
-          git clone --depth 1 --branch DriverKit-317.120.2 https://github.com/apple-oss-distributions/DriverKit driverkit-src
-          mkdir -p "$HOME/.local/bin"
-          xcrun clang++ -std=c++17 -O2 \
-            -I driverkit-src/iig \
-            driverkit-src/iig/*.cpp \
-            -o "$HOME/.local/bin/iig"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          "$HOME/.local/bin/iig" --help >/dev/null || true
-
-      - name: Verify iig resolution
-        run: |
-          which iig
           xcrun --find iig
 
       - name: Build
