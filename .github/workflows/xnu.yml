@@ -34,9 +34,9 @@ env:
 
 jobs:
   build:
-    # macos-13 ships Xcode 15.x: its iig matches the xnu-8796 IORPC ABI
+    # macos-14 ships Xcode 15.x: its iig matches the xnu-8796 IORPC ABI
     # (Xcode 16's iig emits IORPC.kernelContent, which this xnu lacks)
-    runs-on: macos-13
+    runs-on: macos-14
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
