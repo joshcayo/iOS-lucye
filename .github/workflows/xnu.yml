@@ -65,10 +65,21 @@ jobs:
       - name: Prepend legacy iig to PATH
         run: echo "$HOME/.local/bin" >> $GITHUB_PATH
 
+      - name: Replace Xcode 16 iig with legacy iig
+        run: |
+          # Xcode 16's iig has new IORPC format; replace with legacy
+          XCODE_IIG=$(xcrun --find iig)
+          echo "Xcode iig at: $XCODE_IIG"
+          sudo cp "$XCODE_IIG" "$XCODE_IIG.xcode16.bak"
+          sudo cp ~/.local/bin/iig "$XCODE_IIG"
+          sudo cp ~/.local/lib/libclang.dylib "$(dirname "$XCODE_IIG")/../lib/libclang.dylib.legacy"
+          echo "Replaced Xcode iig with legacy"
+
       - name: Verify iig resolution
         run: |
           which iig
           iig --help | head -5
+          xcrun --find iig
 
       - name: Fetch build script
         run: |
