@@ -92,13 +92,12 @@ jobs:
       - name: Build
         working-directory: dxb
         env:
-          MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
+          MAKEFLAGS: ""  # stop on first error
         run: |
           bash build.sh 2>&1 | tee build.log
-        continue-on-error: true
 
-      - name: Upload build log on failure
-        if: failure()
+      - name: Upload build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
