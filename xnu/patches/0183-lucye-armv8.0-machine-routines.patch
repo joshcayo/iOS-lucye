@@ -2,7 +2,7 @@ diff --git a/osfmk/arm64/machine_routines_asm.s b/osfmk/arm64/machine_routines_a
 index XXXXXXXX..YYYYYYYY 100644
 --- a/osfmk/arm64/machine_routines_asm.s
 +++ b/osfmk/arm64/machine_routines_asm.s
-@@ -765,6 +765,7 @@ EXTERN(hw_lck_ticket_lock_spin_continue)
+@@ -765,7 +765,8 @@ EXTERN(hw_lck_ticket_lock_spin_continue)
  	add		w11, w0, w9
 -#if defined(__ARM_ARCH_8_2__) && !KASAN_TBI
 +/* SWEET (Pixel 1 Kryo) is ARMv8.0: no CASA/LSE atomics. Force LL/SC path. */
