@@ -52,10 +52,15 @@ jobs:
       - name: Download and install Xcode 15.4
         if: steps.xcode-cache.outputs.cache-hit != 'true'
         run: |
+          echo "Installing aria2 and unxip..."
+          brew install aria2 unxip
+          
           echo "Downloading Xcode 15.4..."
-          curl -L -o "${{ env.XCODE_XIP }}" "${{ env.XCODE_URL }}"
-          echo "Extracting Xcode 15.4 (this takes ~10 min)..."
-          xip -x "${{ env.XCODE_XIP }}"
+          aria2c -x 16 -s 16 -k 1M -d "$(dirname "${{ env.XCODE_XIP }}")" -o "$(basename "${{ env.XCODE_XIP }}")" "${{ env.XCODE_URL }}"
+          
+          echo "Extracting Xcode 15.4..."
+          unxip "${{ env.XCODE_XIP }}"
+          
           echo "Moving to /Applications..."
           sudo mv Xcode.app "${{ env.XCODE_DIR }}"
           rm -f "${{ env.XCODE_XIP }}"
