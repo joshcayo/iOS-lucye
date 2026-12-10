@@ -32,31 +32,37 @@ env:
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
   MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
   LEGACY_IIG_URL: https://files.catbox.moe/79lnun
+  LIBCLANG_URL: https://github.com/raind4sher/mobilerepo/releases/download/1/libclang.dylib
 
 jobs:
   build:
-    # macos-15 has Xcode 16; we download/cache legacy iig from user's catbox
+    # macos-15 has Xcode 16; we download/cache legacy iig + libclang from user's URLs
     runs-on: macos-15
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache legacy iig (Xcode 15 IORPC ABI for xnu-8796)
+      - name: Cache legacy iig + libclang (Xcode 15 IORPC ABI for xnu-8796)
         id: iig-cache
         uses: actions/cache@v4
         with:
-          path: ~/.local/bin/iig
+          path: |
+            ~/.local/bin/iig
+            ~/.local/lib/libclang.dylib
           key: iig-xnu8796-${{ runner.os }}-${{ runner.arch }}
 
-      - name: Download legacy iig
+      - name: Download legacy iig and libclang
         if: steps.iig-cache.outputs.cache-hit != 'true'
         run: |
           echo "Downloading legacy iig for xnu-8796 IORPC ABI..."
-          mkdir -p ~/.local/bin
+          mkdir -p ~/.local/bin ~/.local/lib
           curl -L -o ~/.local/bin/iig "${{ env.LEGACY_IIG_URL }}"
+          curl -L -o ~/.local/lib/libclang.dylib "${{ env.LIBCLANG_URL }}"
           chmod +x ~/.local/bin/iig
+          # Fix rpath so iig finds libclang at ~/.local/lib
+          install_name_tool -change @rpath/libclang.dylib @loader_path/../lib/libclang.dylib ~/.local/bin/iig
           ~/.local/bin/iig --help
-          echo "Downloaded and cached legacy iig"
+          echo "Downloaded and cached legacy iig + libclang"
 
       - name: Prepend legacy iig to PATH
         run: echo "$HOME/.local/bin" >> $GITHUB_PATH
