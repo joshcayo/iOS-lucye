@@ -31,41 +31,39 @@ env:
   MACOS_VERSION: ${{ inputs.macos_version || '13.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
   MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
-  XCODE_URL: https://defend-comics-cayman-timber.trycloudflare.com/Downloads/Xcode_15.4.xip
-  XCODE_XIP: Xcode_15.4.xip
-  XCODE_DIR: /Applications/Xcode_15.4.app
 
 jobs:
   build:
+    # macos-15 has Xcode 16; we build/cache legacy iig from DriverKit-317.120.2 (xnu-8796 era)
     runs-on: macos-15
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache Xcode 15.4
-        id: xcode-cache
+      - name: Cache legacy iig (Xcode 15 IORPC ABI for xnu-8796)
+        id: iig-cache
         uses: actions/cache@v4
         with:
-          path: /Applications/Xcode_15.4.app
-          key: xcode-15.4-${{ runner.os }}-${{ runner.arch }}
+          path: ~/.local/bin/iig
+          key: iig-xnu8796-${{ runner.os }}-${{ runner.arch }}
 
-      - name: Download and install Xcode 15.4
-        if: steps.xcode-cache.outputs.cache-hit != 'true'
+      - name: Build legacy iig from Apple DriverKit-317.120.2
+        if: steps.iig-cache.outputs.cache-hit != 'true'
         run: |
-          echo "Downloading Xcode 15.4..."
-          curl -L -o "${{ env.XCODE_XIP }}" "${{ env.XCODE_URL }}"
-          echo "Extracting Xcode 15.4 (this takes ~10 min)..."
-          xip -x "${{ env.XCODE_XIP }}"
-          echo "Moving to /Applications..."
-          sudo mv Xcode.app "${{ env.XCODE_DIR }}"
-          rm -f "${{ env.XCODE_XIP }}"
-          echo "Xcode 15.4 installed at ${{ env.XCODE_DIR }}"
+          echo "Building legacy iig for xnu-8796 IORPC ABI..."
+          git clone --depth 1 --branch DriverKit-317.120.2 https://github.com/apple-oss-distributions/DriverKit dk
+          mkdir -p ~/.local/bin
+          xcrun clang++ -std=c++17 -O2 -I dk/iig dk/iig/*.cpp -o ~/.local/bin/iig
+          ~/.local/bin/iig --help
+          echo "Built and cached legacy iig"
 
-      - name: Select Xcode 15.4
+      - name: Prepend legacy iig to PATH
+        run: echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Verify iig resolution
         run: |
-          sudo xcode-select -s "${{ env.XCODE_DIR }}/Contents/Developer"
-          xcodebuild -version
-          xcrun --find iig
+          which iig
+          iig --help | head -5
 
       - name: Fetch build script
         run: |
@@ -82,6 +80,7 @@ jobs:
           brew install jq gum bash cmake ninja
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
+          xcodebuild -version
 
       - name: Build
         working-directory: dxb
