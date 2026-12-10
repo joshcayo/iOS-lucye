@@ -69,7 +69,7 @@ jobs:
       - name: Build Xcode 15-era iig
         run: |
           # DriverKit-317.120.2 corresponds to macOS 13.5 / xnu-8796 (pre-IORPC.kernelContent)
-          git clone --depth 1 --branch DriverKit-317.120.2 https://github.com driverkit-src
+          git clone --depth 1 --branch DriverKit-317.120.2 https://github.com/apple-oss-distributions/DriverKit driverkit-src
           mkdir -p "$HOME/.local/bin"
           xcrun clang++ -std=c++17 -O2 \
             -I driverkit-src/iig \
