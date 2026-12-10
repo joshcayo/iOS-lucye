@@ -128,7 +128,16 @@ jobs:
         if: always()
         run: |
           mkdir -p out
-          cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
+          # Try multiple possible locations
+          if [ -d dxb/fakeroot/System/Library/Kernels ]; then
+            cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
+          fi
+          # Fallback: check build output dir
+          if [ -d dxb/build/xnu.obj/DEVELOPMENT_ARM64_SWEET ]; then
+            find dxb/build/xnu.obj/DEVELOPMENT_ARM64_SWEET -maxdepth 1 -name "kernel*" -exec cp {} out/ \;
+          fi
+          # Fallback: check build/xnu.obj root
+          find dxb/build/xnu.obj -maxdepth 1 -name "kernel*" -exec cp {} out/ \;
           ls -la out
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) || true
 
