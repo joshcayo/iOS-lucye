@@ -98,14 +98,26 @@ jobs:
       - name: Extract first error from build log
         if: failure()
         run: |
-          echo "=== FIRST ERROR IN BUILD LOG ==="
-          grep -n -m 5 -E '(^|\s)error:|fatal error:|Error [0-9]+:|make: \*\*\*' dxb/build.log | head -20
-          echo "=== CONTEXT AROUND FIRST ERROR ==="
-          first_err=$(grep -n -m 1 -E '(^|\s)error:|fatal error:|Error [0-9]+:|make: \*\*\*' dxb/build.log | cut -d: -f1)
+          echo "=== FIRST COMPILATION ERROR IN BUILD LOG ==="
+          # Skip patch skip messages, find actual compiler/linker errors
+          grep -n -E '(^|\s)error:|fatal error:' dxb/build.log \
+            | grep -v 'Skipping patch' \
+            | grep -v 'patch does not apply' \
+            | grep -v 'already exists in working directory' \
+            | head -5
+          echo "=== CONTEXT AROUND FIRST REAL ERROR ==="
+          first_err=$(grep -n -E '(^|\s)error:|fatal error:' dxb/build.log \
+            | grep -v 'Skipping patch' \
+            | grep -v 'patch does not apply' \
+            | grep -v 'already exists in working directory' \
+            | head -1 | cut -d: -f1)
           if [ -n "$first_err" ]; then
-            start=$((first_err - 10))
+            start=$((first_err - 15))
             [ $start -lt 1 ] && start=1
-            sed -n "${start},$((first_err + 20))p" dxb/build.log
+            sed -n "${start},$((first_err + 30))p" dxb/build.log
+          else
+            echo "No compilation error found - checking for make errors..."
+            grep -n -E 'make: \*\*\*|Error [0-9]+' dxb/build.log | head -5
           fi
           echo "=== END ERROR EXTRACT ==="
 
