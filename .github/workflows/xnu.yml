@@ -36,7 +36,6 @@ env:
 
 jobs:
   build:
-    # macos-15 has Xcode 16; we download/cache legacy iig + libclang from user's URLs
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -59,7 +58,6 @@ jobs:
           curl -L -o ~/.local/bin/iig "${{ env.LEGACY_IIG_URL }}"
           curl -L -o ~/.local/lib/libclang.dylib "${{ env.LIBCLANG_URL }}"
           chmod +x ~/.local/bin/iig
-          # Fix rpath so iig finds libclang at ~/.local/lib
           install_name_tool -change @rpath/libclang.dylib @loader_path/../lib/libclang.dylib ~/.local/bin/iig
           ~/.local/bin/iig --help
           echo "Downloaded and cached legacy iig + libclang"
@@ -92,8 +90,9 @@ jobs:
       - name: Build
         working-directory: dxb
         env:
-          MAKEFLAGS: ""  # stop on first error
+          MAKEFLAGS: ""
         run: |
+          set -o pipefail
           bash build.sh 2>&1 | tee build.log
 
       - name: Upload build log
@@ -128,15 +127,12 @@ jobs:
         if: always()
         run: |
           mkdir -p out
-          # Try multiple possible locations
           if [ -d dxb/fakeroot/System/Library/Kernels ]; then
             cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
           fi
-          # Fallback: check build output dir
           if [ -d dxb/build/xnu.obj/DEVELOPMENT_ARM64_SWEET ]; then
             find dxb/build/xnu.obj/DEVELOPMENT_ARM64_SWEET -maxdepth 1 -name "kernel*" -exec cp {} out/ \;
           fi
-          # Fallback: check build/xnu.obj root
           find dxb/build/xnu.obj -maxdepth 1 -name "kernel*" -exec cp {} out/ \;
           ls -la out
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) || true
