@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DXB_REPO: https://github.com/blacktop/darwin-xnu-build
+  DXB_REPO: https://github.com
   DXB_SHA: 663906528d1cd5ea8fde7de6f16de73db9511549
   MACOS_VERSION: ${{ inputs.macos_version || '13.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
@@ -34,9 +34,8 @@ env:
 
 jobs:
   build:
-    # macos-14 ships Xcode 15.x: its iig matches the xnu-8796 IORPC ABI
-    # (Xcode 16's iig emits IORPC.kernelContent, which this xnu lacks)
-    # fuck it im gonna have to try 15
+    # macos-15 ships Xcode 16+, whose iig emits IORPC.kernelContent (missing in xnu-8796).
+    # We compile Xcode 15-era iig from apple-oss-distributions/DriverKit and prepend it to PATH.
     runs-on: macos-15
     timeout-minutes: 120
     steps:
@@ -57,7 +56,7 @@ jobs:
       - name: Deps
         run: |
           brew install jq gum bash cmake ninja
-          # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
+          # build.sh only checks that xcodes exists (Xcode is preinstalled)
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
           sw_vers
@@ -66,6 +65,22 @@ jobs:
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           sudo xcode-select -s "$XC"
           xcodebuild -version
+
+      - name: Build Xcode 15-era iig
+        run: |
+          # DriverKit-317.120.2 corresponds to macOS 13.5 / xnu-8796 (pre-IORPC.kernelContent)
+          git clone --depth 1 --branch DriverKit-317.120.2 https://github.com driverkit-src
+          mkdir -p "$HOME/.local/bin"
+          xcrun clang++ -std=c++17 -O2 \
+            -I driverkit-src/iig \
+            driverkit-src/iig/*.cpp \
+            -o "$HOME/.local/bin/iig"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/iig" --help >/dev/null || true
+
+      - name: Verify iig resolution
+        run: |
+          which iig
           xcrun --find iig
 
       - name: Build
