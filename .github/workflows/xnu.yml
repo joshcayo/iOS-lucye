@@ -109,14 +109,17 @@ jobs:
           [ ${#patch_files[@]} -gt 0 ] && cp "${patch_files[@]}" dxb/patches/
           [ ${#sh_files[@]} -gt 0 ] && cp "${sh_files[@]}" dxb/patches/
 
-          # Portable sed for macOS (BSD) and Linux (GNU)
+           # Portable sed for macOS (BSD) and Linux (GNU)
           if [ "$(uname)" = "Darwin" ]; then
             sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
-            sed -i '' 's/git apply /git apply --3way /g' dxb/build.sh
+            sed -i '' 's/git apply --3way --check "$PATCH"/patch -p1 --dry-run -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
+            sed -i '' 's/git apply --3way "$PATCH"/patch -p1 -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
           else
             sed -i 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
-            sed -i 's/git apply /git apply --3way /g' dxb/build.sh
+            sed -i 's/git apply --3way --check "$PATCH"/patch -p1 --dry-run -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
+            sed -i 's/git apply --3way "$PATCH"/patch -p1 -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
           fi
+
 
       - name: Commit and push dxb to repo
         run: |
