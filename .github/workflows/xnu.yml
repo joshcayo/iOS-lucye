@@ -38,6 +38,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 120
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -116,6 +118,16 @@ jobs:
             sed -i 's/git apply /git apply --3way /g' dxb/build.sh
           fi
 
+      - name: Commit and push dxb to repo
+        run: |
+          rm -rf dxb/.git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git add dxb/build.sh dxb/codeql.sh dxb/Makefile dxb/templates dxb/patches
+          if ! git diff --cached --quiet; then
+            git commit -m "Add dxb build scripts from CI"
+            git push origin HEAD:port/lucye-h870
+          fi
 
       - name: Deps
         run: |
