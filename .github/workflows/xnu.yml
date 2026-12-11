@@ -83,15 +83,8 @@ jobs:
           iig --help | head -5
           xcrun --find iig
 
-      - name: Fetch build script
+      - name: Prepare build script
         run: |
-          git init -q dxb
-          git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
-          git -C dxb checkout -q FETCH_HEAD
-
-          echo "=== Patch line endings before fix ==="
-          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -vet
-
           # Strip CRLF in-place cleanly on macOS and Linux
           python3 - <<'PY'
           from pathlib import Path
@@ -100,16 +93,13 @@ jobs:
               p.write_bytes(data)
           PY
 
-          echo "=== Patch line endings after fix ==="
-          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -vet
-
           shopt -s nullglob
           patch_files=(xnu/patches/*.patch)
           sh_files=(xnu/patches/*.sh)
           [ ${#patch_files[@]} -gt 0 ] && cp "${patch_files[@]}" dxb/patches/
           [ ${#sh_files[@]} -gt 0 ] && cp "${sh_files[@]}" dxb/patches/
 
-           # Portable sed for macOS (BSD) and Linux (GNU)
+          # Portable sed for macOS (BSD) and Linux (GNU)
           if [ "$(uname)" = "Darwin" ]; then
             sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
             sed -i '' 's/git apply --3way --check "$PATCH"/patch -p1 --dry-run -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
@@ -119,6 +109,7 @@ jobs:
             sed -i 's/git apply --3way --check "$PATCH"/patch -p1 --dry-run -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
             sed -i 's/git apply --3way "$PATCH"/patch -p1 -N --fuzz=3 -i "$PATCH"/' dxb/build.sh
           fi
+
 
 
       - name: Commit and push dxb to repo
