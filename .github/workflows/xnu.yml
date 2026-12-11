@@ -86,8 +86,14 @@ jobs:
           git init -q dxb
           git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
+          # Debug: check patch line endings before fix
+          echo "=== Patch line endings before fix ==="
+          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -A
           # Ensure patches have LF line endings (portable)
           find xnu/patches -name '*.patch' -exec sed -i 's/\r$//' {} \;
+          # Debug: check after fix
+          echo "=== Patch line endings after fix ==="
+          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -A
           cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/
           # Portable sed for both macOS (BSD) and Linux (GNU)
           sed -i.bak 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
