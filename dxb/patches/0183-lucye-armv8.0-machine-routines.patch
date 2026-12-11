@@ -1,0 +1,14 @@
+diff --git a/osfmk/arm64/machine_routines_asm.s b/osfmk/arm64/machine_routines_asm.s
+index 1234567..abcdefg 100644
+--- a/osfmk/arm64/machine_routines_asm.s
++++ b/osfmk/arm64/machine_routines_asm.s
+@@ -765,7 +765,8 @@ EXTERN(hw_lck_ticket_lock_spin_continue)
+ 	add		w11, w0, w9
+-#if defined(__ARM_ARCH_8_2__) && !KASAN_TBI
++/* SWEET (Pixel 1 Kryo) is ARMv8.0: no CASA/LSE atomics. Force LL/SC path. */
++#if defined(__ARM_ARCH_8_2__) && !KASAN_TBI && !defined(SWEET)
+ 	mov		w12, w0
+ 	casa		w0, w11, [x8]
+ 	cmp		w12, w0
+ 	b.ne		2b
+ #else /* __ARM_ARCH_8_2__ && !KASAN_TBI */
