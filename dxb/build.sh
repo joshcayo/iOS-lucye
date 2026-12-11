@@ -470,9 +470,9 @@ patches() {
             done
         fi
         for PATCH in "${PATCH_DIR}"/*.patch; do
-            if APPLY_CHECK=$(git apply --3way --check "$PATCH" 2>&1); then
+            if APPLY_CHECK=$(patch -p1 --dry-run -N --fuzz=3 -i "$PATCH" 2>&1); then
                 running "Applying patch: ${PATCH}"
-                git apply --3way "$PATCH"
+                patch -p1 -N --fuzz=3 -i "$PATCH"
             else
                 warning "Skipping patch ${PATCH} (already upstream, previously applied, or malformed): ${APPLY_CHECK}"
             fi
