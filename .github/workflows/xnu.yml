@@ -55,15 +55,15 @@ jobs:
         run: |
           echo "Downloading legacy iig for xnu-8796 IORPC ABI..."
           mkdir -p ~/.local/bin ~/.local/lib
-          curl -L -o ~/.local/bin/iig "${{ env.LEGACY_IIG_URL }}"
-          curl -L -o ~/.local/lib/libclang.dylib "${{ env.LIBCLANG_URL }}"
+          curl -fsSL -o ~/.local/bin/iig "${{ env.LEGACY_IIG_URL }}"
+          curl -fsSL -o ~/.local/lib/libclang.dylib "${{ env.LIBCLANG_URL }}"
           chmod +x ~/.local/bin/iig
           install_name_tool -change @rpath/libclang.dylib @loader_path/../lib/libclang.dylib ~/.local/bin/iig
           ~/.local/bin/iig --help
           echo "Downloaded and cached legacy iig + libclang"
 
       - name: Prepend legacy iig to PATH
-        run: echo "$HOME/.local/bin" >> $GITHUB_PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Replace Xcode 16 iig with legacy iig
         run: |
@@ -72,7 +72,7 @@ jobs:
           echo "Xcode iig at: $XCODE_IIG"
           sudo cp "$XCODE_IIG" "$XCODE_IIG.xcode16.bak"
           sudo cp ~/.local/bin/iig "$XCODE_IIG"
-          sudo cp ~/.local/lib/libclang.dylib "$(dirname "$XCODE_IIG")/../lib/libclang.dylib.legacy"
+          sudo cp ~/.local/lib/libclang.dylib "$(dirname "$XCODE_IIG")/../lib/libclang.dylib"
           echo "Replaced Xcode iig with legacy"
 
       - name: Verify iig resolution
@@ -86,19 +86,35 @@ jobs:
           git init -q dxb
           git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
-          # Debug: check patch line endings before fix
+
           echo "=== Patch line endings before fix ==="
-          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -A
-          # Ensure patches have LF line endings (portable)
-          find xnu/patches -name '*.patch' -exec sed -i 's/\r$//' {} \;
-          # Debug: check after fix
+          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -vet
+
+          # Strip CRLF in-place cleanly on macOS and Linux
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in Path("xnu/patches").rglob("*.patch"):
+              data = p.read_bytes().replace(b"\r\n", b"\n")
+              p.write_bytes(data)
+          PY
+
           echo "=== Patch line endings after fix ==="
-          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -A
-          cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/
-          # Portable sed for both macOS (BSD) and Linux (GNU)
-          sed -i.bak 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
+          head -5 xnu/patches/0080-sweet-armv8.0-baseline.patch | cat -vet
+
+          shopt -s nullglob
+          patch_files=(xnu/patches/*.patch)
+          sh_files=(xnu/patches/*.sh)
+          [ ${#patch_files[@]} -gt 0 ] && cp "${patch_files[@]}" dxb/patches/
+          [ ${#sh_files[@]} -gt 0 ] && cp "${sh_files[@]}" dxb/patches/
+
+          # Portable sed for macOS (BSD) and Linux (GNU)
+          if [ "$(uname)" = "Darwin" ]; then
+            sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
+          else
+            sed -i 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
+          fi
           grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
-          ls dxb/patches
+          ls -la dxb/patches
 
       - name: Deps
         run: |
@@ -119,7 +135,6 @@ jobs:
         if: failure()
         run: |
           echo "=== FIRST COMPILATION ERROR IN BUILD LOG ==="
-          # Skip patch skip messages, find actual compiler/linker errors
           grep -n -E '(^|\s)error:|fatal error:' dxb/build.log \
             | grep -v 'Skipping patch' \
             | grep -v 'patch does not apply' \
@@ -162,8 +177,9 @@ jobs:
             -C .. sdk-kernel-platform
           ls -la buildtree.tgz
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload build tree artifact
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: xnu-buildtree
           path: buildtree.tgz
@@ -183,8 +199,9 @@ jobs:
           ls -la out
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) || true
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload kernel artifact
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: xnu-kernel
           path: out/
